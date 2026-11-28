@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -30,7 +30,7 @@ jobs:
       # Supabase's local stack: Postgres plus Auth and Mailpit. It applies
       # supabase/migrations itself, so db:deploy below must find nothing
       # pending (the two runners share one ledger).
-      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: 3.2.0
       - run: supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector
@@ -73,8 +73,8 @@ jobs:
       # so the e2e tests run the site as it runs with reporting set up.
       NEXT_PUBLIC_SENTRY_DSN: http://e2e@127.0.0.1:3102/1
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -82,7 +82,7 @@ jobs:
       # Supabase's local stack: Postgres plus Auth and Mailpit. It applies
       # supabase/migrations itself, so db:deploy below must find nothing
       # pending (the two runners share one ledger).
-      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: 3.2.0
       - run: supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector
@@ -100,14 +100,14 @@ jobs:
       # changed. Pull requests restore the cache main saved last; only
       # pushes to main save one, from one shard.
       - id: build-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .next/cache
           key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', '*.mjs', '*.ts', 'tsconfig.json') }}
           restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
       - if: matrix.shard == 1 && github.event_name == 'push' && steps.build-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .next/cache
           key: ${{ steps.build-cache.outputs.cache-primary-key }}
@@ -115,7 +115,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --shard=${{ matrix.shard }}/5
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-traces-${{ matrix.shard }}
           path: test-results/
