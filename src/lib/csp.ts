@@ -21,6 +21,8 @@ import { TRAILER_ORIGIN } from "@/lib/title-extras";
  *   play from them, and HLS players fetch playlists and segments from
  *   them. Without any, only trailers may be framed: YouTube's
  *   privacy-enhanced player (TRAILER_ORIGIN in src/lib/title-extras.ts).
+ * - `adSources` are third-party ad origins allowed in `connect-src` on
+ *   public pages (omitted on /admin).
  */
 export function buildContentSecurityPolicy(
   nonce: string,
@@ -28,9 +30,16 @@ export function buildContentSecurityPolicy(
     dev = false,
     reportOrigin,
     videoSources = [],
-  }: { dev?: boolean; reportOrigin?: string; videoSources?: string[] } = {}
+    adSources = [],
+  }: {
+    dev?: boolean;
+    reportOrigin?: string;
+    videoSources?: string[];
+    adSources?: string[];
+  } = {}
 ): string {
   const video = videoSources.map((source) => ` ${source}`).join("");
+  const ads = adSources.map((source) => ` ${source}`).join("");
   return [
     "default-src 'self'",
     // Dev additionally needs eval (React's dev tooling); prod never does.
@@ -41,7 +50,7 @@ export function buildContentSecurityPolicy(
     "img-src 'self' data: blob: https:",
     "font-src 'self'",
     // Dev also needs websockets for hot reload.
-    `connect-src 'self'${reportOrigin ? ` ${reportOrigin}` : ""}${video}${dev ? " ws: wss:" : ""}`,
+    `connect-src 'self'${reportOrigin ? ` ${reportOrigin}` : ""}${video}${ads}${dev ? " ws: wss:" : ""}`,
     `media-src 'self' blob:${video}`,
     // HLS players parse streams in a worker they start from a blob.
     "worker-src 'self' blob:",

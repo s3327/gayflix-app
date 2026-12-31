@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
+import AdsterraPopunder from "@/components/AdsterraPopunder";
 import { AuthProvider } from "@/lib/auth-context";
 import { OPEN_GRAPH, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, TWITTER } from "@/lib/page-metadata";
 import { getSession } from "@/lib/session";
@@ -55,6 +56,9 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className={fontVariables}>
+      <head>
+        <AdsterraPopunder />
+      </head>
       <body className="bg-bg-base text-ink-primary font-body antialiased">
         <AuthProvider user={user}>{children}</AuthProvider>
       </body>

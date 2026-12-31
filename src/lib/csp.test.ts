@@ -45,6 +45,14 @@ describe("buildContentSecurityPolicy", () => {
     expect(csp).toContain("worker-src 'self' blob:");
     expect(csp).toContain("frame-ancestors 'none'");
   });
+
+  it("allows ad origins in connect-src without loosening script-src", () => {
+    const csp = buildContentSecurityPolicy("abc123", {
+      adSources: ["https://aarems.org"],
+    });
+    expect(csp).toContain("connect-src 'self' https://aarems.org;");
+    expect(csp).toContain("script-src 'self' 'nonce-abc123' 'strict-dynamic'");
+  });
 });
 
 describe("createNonce", () => {

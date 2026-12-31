@@ -35,6 +35,14 @@ describe("proxy: content security policy", () => {
     expect(response.headers.get("x-robots-tag")).toBeNull();
     expect(response.headers.get("cache-control")).toBeNull();
   });
+
+  it("allows the Adsterra origin in connect-src on public pages only", async () => {
+    const pub = await proxy(request("http://gayflix.test/home"));
+    expect(pub.headers.get("content-security-policy")).toContain("https://aarems.org");
+
+    const admin = await proxy(request(ADMIN));
+    expect(admin.headers.get("content-security-policy")).not.toContain("https://aarems.org");
+  });
 });
 
 describe("proxy (admin gate at /admin)", () => {
