@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_AUTH_REALM, checkAdminAccess } from "@/lib/admin-auth";
+import { ADSTERRA_ORIGIN } from "@/lib/ads";
 import { buildContentSecurityPolicy, createNonce } from "@/lib/csp";
 import { errorReportingOrigin } from "@/lib/error-reporting";
 import { refreshSessionCookies } from "@/lib/supabase/proxy-session";
@@ -66,6 +67,7 @@ export async function proxy(request: NextRequest) {
     dev: process.env.NODE_ENV === "development",
     reportOrigin: errorReportingOrigin(),
     videoSources: videoHostSources(videoHosts()),
+    adSources: admin ? [] : [ADSTERRA_ORIGIN],
   });
 
   const requestHeaders = new Headers(request.headers);
