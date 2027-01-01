@@ -297,6 +297,26 @@ export interface WatchHistory {
   watchedAt: Generated<Timestamp>;
 }
 
+export interface MemberSubscription {
+  cancelAtPeriodEnd: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  currentPeriodEnd: Timestamp | null;
+  planId: string | null;
+  status: Generated<string>;
+  stripeCheckoutSessionId: string | null;
+  stripeCustomerId: string | null;
+  stripePriceId: string | null;
+  stripeSubscriptionId: string | null;
+  updatedAt: Generated<Timestamp>;
+  userId: string;
+}
+
+export interface StripeWebhookEvent {
+  id: string;
+  processedAt: Generated<Timestamp>;
+  type: string;
+}
+
 export interface WatchlistItem {
   addedAt: Generated<Timestamp>;
   entry: Json;
@@ -319,11 +339,13 @@ export interface DB {
   media_rating: MediaRating;
   media_view: MediaView;
   member_profile: MemberProfile;
+  member_subscription: MemberSubscription;
   profile: Profile;
   report: Report;
   review: Review;
   scheduled_job_run: ScheduledJobRun;
   site_setting: SiteSetting;
+  stripe_webhook_event: StripeWebhookEvent;
   subtitle: Subtitle;
   title_revision: TitleRevision;
   video_source: VideoSource;

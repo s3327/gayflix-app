@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Info, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Check, Sparkles, AlertCircle, ArrowRight } from "lucide-react";
 import {
   ALL_SUBSCRIPTION_PLAN_IDS,
   SUBSCRIPTION_PERKS,
@@ -11,7 +12,14 @@ import {
   originalPriceUsd,
   savingsPercent,
   type SubscriptionPlan,
+  type SubscriptionPlanId,
 } from "@/lib/subscription-plans";
+
+export type SubscriptionNotice =
+  | "canceled"
+  | "unconfigured"
+  | "unavailable"
+  | "invalid_plan";
 
 function gridClassForCount(count: number): string {
   if (count === 1) return "mx-auto grid max-w-sm grid-cols-1 gap-5";
@@ -20,11 +28,37 @@ function gridClassForCount(count: number): string {
   return "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4";
 }
 
+function makeAttemptKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `attempt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+const NOTICE_COPY: Record<SubscriptionNotice, { title: string; body: string }> = {
+  canceled: {
+    title: "Checkout was canceled",
+    body: "No charge was made. You can select a plan below whenever you're ready.",
+  },
+  unconfigured: {
+    title: "Stripe Checkout is not configured yet",
+    body: "Set STRIPE_SECRET_KEY in this environment to start live or test checkout sessions.",
+  },
+  unavailable: {
+    title: "Plan unavailable",
+    body: "That subscription plan is currently unavailable. Please choose from the available plans below.",
+  },
+  invalid_plan: {
+    title: "Invalid plan selection",
+    body: "Please select one of the available subscription plans below.",
+  },
+};
+
 const FAQS: { question: string; answer: string }[] = [
   {
     question: "Can I cancel or switch plans anytime?",
     answer:
-      "Yes. You can cancel or change your plan at any time. Your access stays active until the end of your current billing period.",
+      "Yes. Manage upgrades, switches, payment methods, and cancellations anytime from your account's Subscription page. Cancellations keep access active until the end of your current billing period.",
   },
   {
     question: "Do all plans include the same features?",
@@ -34,20 +68,83 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "What payment methods are accepted?",
     answer:
-      "Online checkout is currently being finalized. Once connected, you'll be able to complete your subscription securely right from this page.",
+      "Checkout is powered by Stripe, accepting major credit/debit cards and supported digital wallets securely on Stripe's hosted checkout page.",
   },
 ];
 
 export default function SubscriptionPlans({
   planIds = ALL_SUBSCRIPTION_PLAN_IDS,
+  initialPlanId = null,
+  notice = null,
+  hasActiveSub = false,
 }: {
   planIds?: readonly string[];
+  initialPlanId?: SubscriptionPlanId | null;
+  notice?: SubscriptionNotice | null;
+  hasActiveSub?: boolean;
 }) {
-  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null);
   const visiblePlans = filterVisibleSubscriptionPlans(planIds);
+  const defaultSelected = initialPlanId
+    ? visiblePlans.find((p) => p.id === initialPlanId) ?? null
+    : null;
+
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(
+    defaultSelected
+  );
+  const [attemptKey, setAttemptKey] = useState<string>(() => makeAttemptKey());
+
+  const selectPlan = (plan: SubscriptionPlan) => {
+    if (selectedPlan?.id !== plan.id) {
+      setSelectedPlan(plan);
+      setAttemptKey(makeAttemptKey());
+    }
+  };
 
   return (
     <div className="space-y-16 sm:space-y-20">
+      {/* Notices */}
+      <div className="space-y-4">
+        {hasActiveSub && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-status-success/40 bg-bg-surface p-4 text-sm">
+            <div className="flex items-start gap-3">
+              <Check className="mt-0.5 h-5 w-5 shrink-0 text-status-success" aria-hidden />
+              <div>
+                <p className="font-semibold text-ink-primary">
+                  You already have an active Gayflix Premium subscription
+                </p>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  Manage your billing cycle, payment method, or plan changes from your account.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/account/subscription"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-card border border-border-strong bg-bg-base px-4 py-2 text-xs font-bold text-ink-primary transition-colors hover:border-brand-pink hover:text-ink-brand"
+            >
+              Manage Subscription
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </div>
+        )}
+
+        {notice && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-card border border-status-warning/40 bg-bg-surface p-4 text-sm"
+          >
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-status-warning" aria-hidden />
+            <div>
+              <p className="font-semibold text-ink-primary">
+                {NOTICE_COPY[notice].title}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {NOTICE_COPY[notice].body}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Plan cards */}
       <section aria-labelledby="plans-heading">
         <h2 id="plans-heading" className="sr-only">
@@ -59,21 +156,20 @@ export default function SubscriptionPlans({
             const originalPrice = originalPriceUsd(plan);
             const perMonth = monthlyEquivalent(plan);
             const isSelected = selectedPlan?.id === plan.id;
-            const isHighlighted = Boolean(plan.highlighted);
+            const isActiveHighlight = selectedPlan ? isSelected : Boolean(plan.highlighted);
 
             return (
               <article
                 key={plan.id}
-                className={`relative flex flex-col rounded-card border p-6 transition-colors ${
-                  isHighlighted
-                    ? "border-brand-pink bg-bg-elevated"
-                    : isSelected
-                      ? "border-border-strong bg-bg-elevated"
-                      : "border-border-subtle bg-bg-surface hover:border-border-strong"
+                onClick={() => selectPlan(plan)}
+                className={`relative flex cursor-pointer flex-col rounded-card border p-6 transition-colors ${
+                  isActiveHighlight
+                    ? "border-brand-pink bg-bg-elevated ring-1 ring-brand-pink"
+                    : "border-border-subtle bg-bg-surface hover:border-border-strong"
                 }`}
               >
-                <div className="flex min-h-[26px] items-center gap-2">
-                  {plan.badge && (
+                <div className="flex min-h-[26px] items-center justify-between gap-2">
+                  {plan.badge ? (
                     <span
                       className={`inline-flex items-center gap-1 rounded-pill px-3 py-1 text-xs font-semibold ${
                         plan.badge === "Best Value"
@@ -85,6 +181,17 @@ export default function SubscriptionPlans({
                         <Sparkles className="h-3 w-3" aria-hidden />
                       )}
                       {plan.badge}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+
+                  {isSelected && (
+                    <span
+                      aria-hidden
+                      className="ml-auto flex h-6 w-6 items-center justify-center rounded-full bg-brand-pink text-ink-onBrand"
+                    >
+                      <Check className="h-3.5 w-3.5" />
                     </span>
                   )}
                 </div>
@@ -126,41 +233,57 @@ export default function SubscriptionPlans({
 
                 <button
                   type="button"
-                  onClick={() => setSelectedPlan(plan)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    selectPlan(plan);
+                  }}
                   aria-pressed={isSelected}
-                  className={`mt-6 flex w-full cursor-pointer items-center justify-center rounded-card px-4 py-3 text-sm font-bold transition-colors ${
-                    isHighlighted
+                  className={`mt-6 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-card px-4 py-3 text-sm font-bold transition-colors ${
+                    isActiveHighlight
                       ? "bg-brand-pink text-ink-onBrand hover:bg-brand-pink-light active:bg-brand-pink-dark"
                       : "border border-border-strong bg-bg-base text-ink-primary hover:border-brand-pink hover:text-ink-brand"
                   }`}
                 >
-                  Choose {plan.name}
+                  {isSelected ? (
+                    <>
+                      <Check className="h-4 w-4 shrink-0" aria-hidden />
+                      <span>Selected</span>
+                    </>
+                  ) : (
+                    `Choose ${plan.name}`
+                  )}
                 </button>
               </article>
             );
           })}
         </div>
 
-        {/* Inline selection notice */}
-        {selectedPlan && (
+        {/* Selected plan checkout bar */}
+        {selectedPlan && !hasActiveSub && (
           <div
             role="status"
             aria-live="polite"
-            className="mt-6 flex items-start gap-3 rounded-card border border-brand-pink/40 bg-bg-surface p-4 text-sm text-ink-secondary"
+            className="mt-6 flex flex-col gap-4 rounded-card border border-brand-pink/40 bg-bg-surface p-5 sm:flex-row sm:items-center sm:justify-between"
           >
-            <Info className="mt-0.5 h-5 w-5 shrink-0 text-ink-brand" aria-hidden />
             <div>
-              <p className="font-semibold text-ink-primary">
-                Selected: {selectedPlan.name} — {formatUsd(selectedPlan.priceUsd)}{" "}
-                <span className="font-normal text-ink-muted">
-                  ({selectedPlan.billingLabel})
-                </span>
+              <p className="text-base font-bold text-ink-primary">
+                Selected: {selectedPlan.name} — {formatUsd(selectedPlan.priceUsd)}
               </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Payment checkout is not connected yet. Once a payment provider is configured,
-                this button will take you directly to secure checkout.
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {selectedPlan.billingLabel} · Secure checkout powered by Stripe. Cancel anytime.
               </p>
             </div>
+            <form action="/api/stripe/checkout" method="POST" className="shrink-0">
+              <input type="hidden" name="planId" value={selectedPlan.id} />
+              <input type="hidden" name="attemptKey" value={attemptKey} />
+              <button
+                type="submit"
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-card bg-brand-pink px-6 py-3 text-sm font-bold text-ink-onBrand transition-colors hover:bg-brand-pink-light active:bg-brand-pink-dark sm:w-auto"
+              >
+                <span>Continue to Checkout — {formatUsd(selectedPlan.priceUsd)}</span>
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+              </button>
+            </form>
           </div>
         )}
       </section>

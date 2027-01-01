@@ -26,7 +26,8 @@ export default function TermsPage() {
         <p>
           Gayflix is a free catalog of LGBTQ+ films and series. You can browse and watch without an
           account. An account lets you keep favorites, lists and your watch history on every
-          device. There are no subscriptions or payments.
+          device. Browsing and basic accounts are free; optional paid subscriptions unlock
+          ad-free watching and member features.
         </p>
         <p>
           Videos play from the hosts the titles are published on, inside our player. Those hosts

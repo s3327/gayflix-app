@@ -53,6 +53,15 @@ describe("buildContentSecurityPolicy", () => {
     expect(csp).toContain("connect-src 'self' https://aarems.org;");
     expect(csp).toContain("script-src 'self' 'nonce-abc123' 'strict-dynamic'");
   });
+
+  it("allows external form-action origins when provided", () => {
+    const csp = buildContentSecurityPolicy("abc123", {
+      formActionSources: ["https://checkout.stripe.com", "https://billing.stripe.com"],
+    });
+    expect(csp).toContain(
+      "form-action 'self' https://checkout.stripe.com https://billing.stripe.com"
+    );
+  });
 });
 
 describe("createNonce", () => {
