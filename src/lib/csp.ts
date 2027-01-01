@@ -24,7 +24,7 @@ import { TRAILER_ORIGIN } from "@/lib/title-extras";
  * - `adSources` are third-party ad origins allowed in `connect-src` on
  *   public pages (omitted on /admin).
  * - `formActionSources` are external origins that form POST redirects may
- *   target on public pages (e.g. Stripe Checkout / Billing Portal; omitted on /admin).
+ *   target on public pages (e.g. PayPal Checkout; omitted on /admin).
  */
 export function buildContentSecurityPolicy(
   nonce: string,

@@ -40,7 +40,12 @@ function parseNotice(
 export default async function SubscriptionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string; checkout?: string; error?: string }>;
+  searchParams: Promise<{
+    plan?: string;
+    checkout?: string;
+    error?: string;
+    autocheckout?: string;
+  }>;
 }) {
   await connection();
   const params = await searchParams;
@@ -104,6 +109,7 @@ export default async function SubscriptionPage({
                 initialPlanId={initialPlanId}
                 notice={notice}
                 hasActiveSub={hasActiveSub}
+                autoCheckout={params.autocheckout === "1" && !notice && !hasActiveSub}
               />
             </div>
           </>

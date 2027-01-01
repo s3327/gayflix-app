@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
-import { readMemberSubscription } from "@/lib/member-subscription";
+import {
+  readMemberSubscription,
+  syncPayPalSubscription,
+} from "@/lib/member-subscription";
+import {
+  cancelPayPalSubscription,
+  getPayPalSubscription,
+  isPayPalConfigured,
+} from "@/lib/paypal";
 import { getVerifiedSession } from "@/lib/session";
 import { siteUrl } from "@/lib/site-url";
-import { getStripeClient, isStripeConfigured } from "@/lib/stripe";
 
 function resolveOrigin(request: Request): string {
   return process.env.NODE_ENV === "development"
@@ -20,7 +27,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!isStripeConfigured()) {
+  if (!isPayPalConfigured()) {
     return NextResponse.redirect(
       new URL("/account/subscription?error=unconfigured", origin),
       303
@@ -28,15 +35,16 @@ export async function POST(request: Request) {
   }
 
   const sub = await readMemberSubscription(session.user.id);
-  if (!sub?.stripeCustomerId) {
-    return NextResponse.redirect(new URL("/subscription", origin), 303);
+  if (!sub?.paypalSubscriptionId) {
+    return NextResponse.redirect(new URL("/account/subscription", origin), 303);
   }
 
-  const stripe = getStripeClient();
-  const portal = await stripe.billingPortal.sessions.create({
-    customer: sub.stripeCustomerId,
-    return_url: `${origin}/account/subscription`,
-  });
+  await cancelPayPalSubscription(sub.paypalSubscriptionId);
+  const liveSub = await getPayPalSubscription(sub.paypalSubscriptionId);
+  await syncPayPalSubscription(session.user.id, liveSub);
 
-  return NextResponse.redirect(portal.url, 303);
+  return NextResponse.redirect(
+    new URL("/account/subscription?notice=canceled", origin),
+    303
+  );
 }

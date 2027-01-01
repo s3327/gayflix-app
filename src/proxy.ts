@@ -3,7 +3,7 @@ import { ADMIN_AUTH_REALM, checkAdminAccess } from "@/lib/admin-auth";
 import { ADSTERRA_ORIGIN } from "@/lib/ads";
 import { buildContentSecurityPolicy, createNonce } from "@/lib/csp";
 import { errorReportingOrigin } from "@/lib/error-reporting";
-import { STRIPE_HOSTED_ORIGINS } from "@/lib/subscription-plans";
+import { PAYPAL_HOSTED_ORIGINS } from "@/lib/subscription-plans";
 import { refreshSessionCookies } from "@/lib/supabase/proxy-session";
 import { videoHostSources, videoHosts } from "@/lib/video-hosts";
 
@@ -69,7 +69,7 @@ export async function proxy(request: NextRequest) {
     reportOrigin: errorReportingOrigin(),
     videoSources: videoHostSources(videoHosts()),
     adSources: admin ? [] : [ADSTERRA_ORIGIN],
-    formActionSources: admin ? [] : [...STRIPE_HOSTED_ORIGINS],
+    formActionSources: admin ? [] : [...PAYPAL_HOSTED_ORIGINS],
   });
 
   const requestHeaders = new Headers(request.headers);

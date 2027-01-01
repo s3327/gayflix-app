@@ -5,10 +5,14 @@ import { AlertCircle, Check, ExternalLink, Gem } from "lucide-react";
 import {
   isActiveSubscriptionStatus,
   readMemberSubscription,
-  syncStripeSubscription,
+  syncPayPalSubscription,
 } from "@/lib/member-subscription";
+import {
+  getPayPalSubscription,
+  isPayPalConfigured,
+  payPalManageUrl,
+} from "@/lib/paypal";
 import { requireUser } from "@/lib/session";
-import { getStripeClient, isStripeConfigured } from "@/lib/stripe";
 import { SUBSCRIPTION_PLANS, formatUsd } from "@/lib/subscription-plans";
 
 export const metadata: Metadata = {
@@ -22,34 +26,34 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-function statusMeta(status: string, cancelAtPeriodEnd: boolean) {
+function statusMeta(status: string) {
   if (isActiveSubscriptionStatus(status)) {
-    if (cancelAtPeriodEnd) {
-      return {
-        label: "Canceling at period end",
-        className: "bg-status-warning/15 text-status-warning",
-      };
-    }
     return {
-      label: status === "trialing" ? "Trialing" : "Active",
+      label: "Active",
       className: "bg-status-success/15 text-status-success",
     };
   }
-  if (status === "past_due") {
+  if (status === "pending" || status === "approved") {
     return {
-      label: "Payment past due",
-      className: "bg-status-error/15 text-status-error",
+      label: "Pending approval",
+      className: "bg-status-warning/15 text-status-warning",
     };
   }
-  if (status === "incomplete" || status === "unpaid") {
+  if (status === "suspended") {
     return {
-      label: "Action needed",
-      className: "bg-status-warning/15 text-status-warning",
+      label: "Payment suspended",
+      className: "bg-status-error/15 text-status-error",
     };
   }
   if (status === "canceled") {
     return {
       label: "Canceled",
+      className: "bg-bg-elevated text-ink-muted",
+    };
+  }
+  if (status === "expired") {
+    return {
+      label: "Expired",
       className: "bg-bg-elevated text-ink-muted",
     };
   }
@@ -64,7 +68,7 @@ export default async function AccountSubscriptionPage({
 }: {
   searchParams: Promise<{
     checkout?: string;
-    session_id?: string;
+    subscription_id?: string;
     notice?: string;
     error?: string;
   }>;
@@ -72,30 +76,25 @@ export default async function AccountSubscriptionPage({
   const session = await requireUser("/account/subscription");
   await connection();
   const params = await searchParams;
-  const stripeReady = isStripeConfigured();
+  const paypalReady = isPayPalConfigured();
 
   let checkoutConfirmed = false;
   let syncError = false;
 
   if (
     params.checkout === "success" &&
-    typeof params.session_id === "string" &&
-    params.session_id.startsWith("cs_") &&
-    stripeReady
+    typeof params.subscription_id === "string" &&
+    params.subscription_id.startsWith("I-") &&
+    paypalReady
   ) {
     try {
-      const stripe = getStripeClient();
-      const cs = await stripe.checkout.sessions.retrieve(params.session_id);
+      const existing = await readMemberSubscription(session.user.id);
+      const liveSub = await getPayPalSubscription(params.subscription_id);
       const ownedByUser =
-        cs.client_reference_id === session.user.id ||
-        cs.metadata?.userId === session.user.id;
-      if (ownedByUser && cs.subscription) {
-        const subId =
-          typeof cs.subscription === "string"
-            ? cs.subscription
-            : cs.subscription.id;
-        const liveSub = await stripe.subscriptions.retrieve(subId);
-        await syncStripeSubscription(session.user.id, liveSub, undefined, undefined, cs.id);
+        liveSub.custom_id === session.user.id ||
+        existing?.paypalSubscriptionId === params.subscription_id;
+      if (ownedByUser) {
+        await syncPayPalSubscription(session.user.id, liveSub);
         checkoutConfirmed = true;
       }
     } catch (err) {
@@ -109,7 +108,7 @@ export default async function AccountSubscriptionPage({
   const plan = sub?.planId
     ? SUBSCRIPTION_PLANS.find((p) => p.id === sub.planId) ?? null
     : null;
-  const badge = statusMeta(sub?.status ?? "inactive", Boolean(sub?.cancelAtPeriodEnd));
+  const badge = statusMeta(sub?.status ?? "inactive");
   const periodDate = sub?.currentPeriodEnd ? DATE_FORMAT.format(sub.currentPeriodEnd) : null;
 
   return (
@@ -119,7 +118,7 @@ export default async function AccountSubscriptionPage({
           Subscription
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
-          View your Gayflix membership status and manage billing through Stripe.
+          View your Gayflix membership status and manage billing through PayPal.
         </p>
       </div>
 
@@ -136,9 +135,19 @@ export default async function AccountSubscriptionPage({
             <p className="mt-0.5 text-xs text-ink-muted">
               {active
                 ? "Ad-free watching is now enabled across your account."
-                : "Your subscription status will update here as soon as Stripe confirms payment."}
+                : "Your subscription status will update here as soon as PayPal confirms activation."}
             </p>
           </div>
+        </div>
+      )}
+
+      {params.notice === "canceled" && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-card border border-border-strong bg-bg-surface p-4 text-sm text-ink-secondary"
+        >
+          <Check className="mt-0.5 h-5 w-5 shrink-0 text-ink-muted" aria-hidden />
+          <p>Your subscription has been canceled. You can subscribe again anytime.</p>
         </div>
       )}
 
@@ -149,9 +158,7 @@ export default async function AccountSubscriptionPage({
         >
           <Gem className="mt-0.5 h-5 w-5 shrink-0 text-ink-brand" aria-hidden />
           <p>
-            You already have an active subscription. Use{" "}
-            <strong className="text-ink-primary">Manage Billing &amp; Plan</strong> below to switch
-            plans or update your payment method.
+            You already have an active subscription. You can manage it in PayPal or cancel below.
           </p>
         </div>
       )}
@@ -164,8 +171,8 @@ export default async function AccountSubscriptionPage({
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-status-warning" aria-hidden />
           <p className="text-ink-secondary">
             {params.error === "unconfigured"
-              ? "Stripe is not configured in this environment yet."
-              : "We couldn't refresh your subscription status right now. Refresh in a moment once Stripe finishes processing."}
+              ? "PayPal is not configured in this environment yet."
+              : "We couldn't refresh your subscription status right now. Refresh in a moment once PayPal finishes processing."}
           </p>
         </div>
       )}
@@ -192,15 +199,11 @@ export default async function AccountSubscriptionPage({
 
             {periodDate && (
               <p className="mt-1 text-xs text-ink-muted">
-                {sub?.cancelAtPeriodEnd
-                  ? `Access ends on ${periodDate}`
-                  : active
-                    ? `Next billing date: ${periodDate}`
-                    : `Last period ended: ${periodDate}`}
+                {active ? `Next billing date: ${periodDate}` : `Last billing date: ${periodDate}`}
               </p>
             )}
 
-            {!active && !sub?.stripeSubscriptionId && (
+            {!active && !sub?.paypalSubscriptionId && (
               <p className="mt-2 text-sm text-ink-secondary">
                 Upgrade to Gayflix Premium for ad-free watching and full member perks.
               </p>
@@ -208,20 +211,27 @@ export default async function AccountSubscriptionPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {sub?.stripeCustomerId && stripeReady && (
-              <form action="/api/stripe/portal" method="POST">
+            {active && sub?.paypalSubscriptionId && paypalReady && (
+              <form action="/api/paypal/cancel" method="POST">
                 <button
                   type="submit"
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-card border border-border-strong bg-bg-base px-4 py-2.5 text-sm font-bold text-ink-primary transition-colors hover:border-brand-pink hover:text-ink-brand"
+                  className="inline-flex cursor-pointer items-center justify-center rounded-card border border-status-error/50 bg-bg-base px-4 py-2.5 text-sm font-bold text-status-error transition-colors hover:bg-status-error/10"
                 >
-                  <span>
-                    {sub.status === "past_due"
-                      ? "Update Payment Method"
-                      : "Manage Billing & Plan"}
-                  </span>
-                  <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
+                  Cancel Subscription
                 </button>
               </form>
+            )}
+
+            {sub?.paypalSubscriptionId && (
+              <a
+                href={payPalManageUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-card border border-border-strong bg-bg-base px-4 py-2.5 text-sm font-bold text-ink-primary transition-colors hover:border-brand-pink hover:text-ink-brand"
+              >
+                <span>Manage in PayPal</span>
+                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
+              </a>
             )}
 
             {!active && (

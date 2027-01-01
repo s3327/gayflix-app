@@ -301,17 +301,16 @@ export interface MemberSubscription {
   cancelAtPeriodEnd: Generated<boolean>;
   createdAt: Generated<Timestamp>;
   currentPeriodEnd: Timestamp | null;
+  paypalPayerId: string | null;
+  paypalPlanId: string | null;
+  paypalSubscriptionId: string | null;
   planId: string | null;
   status: Generated<string>;
-  stripeCheckoutSessionId: string | null;
-  stripeCustomerId: string | null;
-  stripePriceId: string | null;
-  stripeSubscriptionId: string | null;
   updatedAt: Generated<Timestamp>;
   userId: string;
 }
 
-export interface StripeWebhookEvent {
+export interface PaypalWebhookEvent {
   id: string;
   processedAt: Generated<Timestamp>;
   type: string;
@@ -345,7 +344,7 @@ export interface DB {
   review: Review;
   scheduled_job_run: ScheduledJobRun;
   site_setting: SiteSetting;
-  stripe_webhook_event: StripeWebhookEvent;
+  paypal_webhook_event: PaypalWebhookEvent;
   subtitle: Subtitle;
   title_revision: TitleRevision;
   video_source: VideoSource;
