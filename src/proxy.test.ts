@@ -44,15 +44,14 @@ describe("proxy: content security policy", () => {
     expect(admin.headers.get("content-security-policy")).not.toContain("https://aarems.org");
   });
 
-  it("allows Stripe hosted form-action targets on public pages only", async () => {
+  it("allows PayPal hosted form-action targets on public pages only", async () => {
     const pub = await proxy(request("http://gayflix.test/subscription"));
     expect(pub.headers.get("content-security-policy")).toContain(
-      "form-action 'self' https://checkout.stripe.com https://billing.stripe.com"
+      "form-action 'self' https://www.paypal.com https://www.sandbox.paypal.com"
     );
 
     const admin = await proxy(request(ADMIN));
-    expect(admin.headers.get("content-security-policy")).not.toContain("checkout.stripe.com");
-    expect(admin.headers.get("content-security-policy")).not.toContain("billing.stripe.com");
+    expect(admin.headers.get("content-security-policy")).not.toContain("paypal.com");
   });
 });
 

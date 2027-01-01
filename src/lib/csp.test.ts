@@ -56,10 +56,10 @@ describe("buildContentSecurityPolicy", () => {
 
   it("allows external form-action origins when provided", () => {
     const csp = buildContentSecurityPolicy("abc123", {
-      formActionSources: ["https://checkout.stripe.com", "https://billing.stripe.com"],
+      formActionSources: ["https://www.paypal.com", "https://www.sandbox.paypal.com"],
     });
     expect(csp).toContain(
-      "form-action 'self' https://checkout.stripe.com https://billing.stripe.com"
+      "form-action 'self' https://www.paypal.com https://www.sandbox.paypal.com"
     );
   });
 });

@@ -43,8 +43,8 @@ const NOTICE_COPY: Record<SubscriptionNotice, { title: string; body: string }> =
     body: "No charge was made. You can select a plan below whenever you're ready.",
   },
   unconfigured: {
-    title: "Stripe Checkout is not configured yet",
-    body: "Set STRIPE_SECRET_KEY in this environment to start live or test checkout sessions.",
+    title: "PayPal Checkout is not configured yet",
+    body: "Set PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, and PAYPAL_PLAN_* in this environment to start checkout sessions.",
   },
   unavailable: {
     title: "Plan unavailable",
@@ -70,7 +70,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "What payment methods are accepted?",
     answer:
-      "Checkout is powered by Stripe, accepting major credit/debit cards and supported digital wallets securely on Stripe's hosted checkout page.",
+      "Checkout is powered by PayPal, accepting PayPal balances and supported debit/credit cards securely on PayPal's checkout page.",
   },
 ];
 
@@ -294,14 +294,14 @@ export default function SubscriptionPlans({
                 </p>
                 <p className="mt-0.5 text-xs text-ink-muted">
                   {isLoggedIn
-                    ? `${selectedPlan.billingLabel} · Secure checkout powered by Stripe. Cancel anytime.`
-                    : "Create a free account or log in first — you'll continue straight to Stripe Checkout."}
+                    ? `${selectedPlan.billingLabel} · Secure checkout powered by PayPal. Cancel anytime.`
+                    : "Create a free account or log in first — you'll continue straight to PayPal Checkout."}
                 </p>
               </div>
               {isLoggedIn ? (
                 <form
                   ref={formRef}
-                  action="/api/stripe/checkout"
+                  action="/api/paypal/checkout"
                   method="POST"
                   onSubmit={() => setIsSubmitting(true)}
                   className="shrink-0"
@@ -316,11 +316,11 @@ export default function SubscriptionPlans({
                     {isSubmitting ? (
                       <>
                         <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
-                        <span>Redirecting to Checkout…</span>
+                        <span>Redirecting to PayPal…</span>
                       </>
                     ) : (
                       <>
-                        <span>Continue to Checkout — {formatUsd(selectedPlan.priceUsd)}</span>
+                        <span>Continue with PayPal — {formatUsd(selectedPlan.priceUsd)}</span>
                         <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
                       </>
                     )}

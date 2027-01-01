@@ -124,22 +124,8 @@ export function filterVisibleSubscriptionPlans(
   return SUBSCRIPTION_PLANS.filter((plan) => allowed.has(plan.id));
 }
 
-/** Stripe-hosted origins that POST form redirects may navigate to. */
-export const STRIPE_HOSTED_ORIGINS = [
-  "https://checkout.stripe.com",
-  "https://billing.stripe.com",
+/** PayPal-hosted origins that POST form redirects may navigate to. */
+export const PAYPAL_HOSTED_ORIGINS = [
+  "https://www.paypal.com",
+  "https://www.sandbox.paypal.com",
 ] as const;
-
-/** Stable Stripe Price lookup key for a given plan ID. */
-export function planLookupKey(planId: SubscriptionPlanId): string {
-  return `gayflix_${planId}`;
-}
-
-/** Extracts a valid SubscriptionPlanId from a Stripe Price lookup key, or null. */
-export function planIdFromLookupKey(
-  key: string | null | undefined
-): SubscriptionPlanId | null {
-  if (!key || !key.startsWith("gayflix_")) return null;
-  const candidate = key.slice("gayflix_".length);
-  return isSubscriptionPlanId(candidate) ? candidate : null;
-}
