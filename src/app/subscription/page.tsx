@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import Footer from "@/components/Footer";
+import Header from "@/components/Header";
+import NavMenu from "@/components/NavMenu";
 import SubscriptionPlans from "@/components/SubscriptionPlans";
 import { readSiteSettings } from "@/lib/site-settings";
 import { ALL_SUBSCRIPTION_PLAN_IDS } from "@/lib/subscription-plans";
+import { ToastProvider } from "@/lib/toast-context";
 
 export const metadata: Metadata = {
   title: "Subscription Plans",
@@ -14,8 +16,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/subscription" },
 };
 
-const SECONDARY_BUTTON =
-  "flex items-center justify-center rounded-card border border-border-strong bg-bg-base/40 px-4 py-2 text-sm font-bold text-ink-primary transition-colors hover:bg-bg-elevated sm:px-5";
 const PRIMARY_BUTTON =
   "flex items-center justify-center rounded-card bg-brand-pink px-4 py-2 text-sm font-bold text-ink-onBrand transition-colors hover:bg-brand-pink-light active:bg-brand-pink-dark sm:px-5";
 
@@ -40,38 +40,9 @@ export default async function SubscriptionPage() {
   const showPlans = enabled && planIds.length > 0;
 
   return (
-    <>
-      <header className="sticky top-0 z-50 border-b border-border-subtle bg-bg-base/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:h-20 sm:px-8">
-          <Link href="/" aria-label="Gayflix home" className="shrink-0 rounded-xs">
-            <Image
-              src="/brand/gayflix-icon.png"
-              alt="Gayflix"
-              width={500}
-              height={500}
-              priority
-              className="block h-9 w-9 sm:h-10 sm:w-10 lg:hidden"
-            />
-            <Image
-              src="/brand/gayflix-logo-tagline.png"
-              alt="Gayflix — Love. Stories. Ours."
-              width={600}
-              height={600}
-              priority
-              className="hidden h-14 w-auto lg:block"
-            />
-          </Link>
-
-          <nav aria-label="Navigation" className="flex items-center gap-2 sm:gap-3">
-            <Link href="/home" className={SECONDARY_BUTTON}>
-              Browse
-            </Link>
-            <Link href="/login" className={PRIMARY_BUTTON}>
-              Log In
-            </Link>
-          </nav>
-        </div>
-      </header>
+    <ToastProvider>
+      <Header />
+      <NavMenu />
 
       <main className="mx-auto max-w-[1200px] px-4 py-14 sm:px-8 sm:py-20">
         {showPlans ? (
@@ -117,6 +88,6 @@ export default async function SubscriptionPage() {
       </main>
 
       <Footer />
-    </>
+    </ToastProvider>
   );
 }

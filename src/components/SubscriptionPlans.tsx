@@ -8,6 +8,7 @@ import {
   filterVisibleSubscriptionPlans,
   formatUsd,
   monthlyEquivalent,
+  originalPriceUsd,
   savingsPercent,
   type SubscriptionPlan,
 } from "@/lib/subscription-plans";
@@ -55,6 +56,7 @@ export default function SubscriptionPlans({
         <div className={gridClassForCount(visiblePlans.length)}>
           {visiblePlans.map((plan) => {
             const savings = savingsPercent(plan);
+            const originalPrice = originalPriceUsd(plan);
             const perMonth = monthlyEquivalent(plan);
             const isSelected = selectedPlan?.id === plan.id;
             const isHighlighted = Boolean(plan.highlighted);
@@ -70,8 +72,8 @@ export default function SubscriptionPlans({
                       : "border-border-subtle bg-bg-surface hover:border-border-strong"
                 }`}
               >
-                <div className="flex min-h-[26px] items-center justify-between gap-2">
-                  {plan.badge ? (
+                <div className="flex min-h-[26px] items-center gap-2">
+                  {plan.badge && (
                     <span
                       className={`inline-flex items-center gap-1 rounded-pill px-3 py-1 text-xs font-semibold ${
                         plan.badge === "Best Value"
@@ -84,14 +86,6 @@ export default function SubscriptionPlans({
                       )}
                       {plan.badge}
                     </span>
-                  ) : (
-                    <span />
-                  )}
-
-                  {savings > 0 && (
-                    <span className="rounded-pill bg-status-success/15 px-2.5 py-0.5 text-xs font-semibold text-status-success">
-                      Save {savings}%
-                    </span>
                   )}
                 </div>
 
@@ -103,6 +97,20 @@ export default function SubscriptionPlans({
                   <span className="font-display text-4xl font-bold tracking-tight text-ink-primary">
                     {formatUsd(plan.priceUsd)}
                   </span>
+                </div>
+
+                <div className="mt-2 flex min-h-[24px] items-center gap-2">
+                  {savings > 0 && (
+                    <>
+                      <span className="sr-only">Original price </span>
+                      <s className="text-sm font-medium text-ink-muted line-through">
+                        {formatUsd(originalPrice)}
+                      </s>
+                      <span className="rounded-pill bg-status-success/15 px-2.5 py-0.5 text-xs font-semibold text-status-success">
+                        Save {savings}%
+                      </span>
+                    </>
+                  )}
                 </div>
 
                 <p className="mt-1 text-xs text-ink-muted">{plan.billingLabel}</p>

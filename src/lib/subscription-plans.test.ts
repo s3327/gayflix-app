@@ -4,6 +4,7 @@ import {
   filterVisibleSubscriptionPlans,
   formatUsd,
   monthlyEquivalent,
+  originalPriceUsd,
   sanitizeSubscriptionPlanIds,
   savingsPercent,
 } from "@/lib/subscription-plans";
@@ -20,6 +21,10 @@ describe("SUBSCRIPTION_PLANS", () => {
 
   it("computes monthly equivalent rates accurately", () => {
     expect(SUBSCRIPTION_PLANS.map(monthlyEquivalent)).toEqual([9.99, 9.0, 7.5, 6.0]);
+  });
+
+  it("computes undiscounted original prices at the 1-month rate", () => {
+    expect(SUBSCRIPTION_PLANS.map(originalPriceUsd)).toEqual([9.99, 29.97, 59.94, 119.88]);
   });
 
   it("computes savings percentages against the 1-month rate", () => {

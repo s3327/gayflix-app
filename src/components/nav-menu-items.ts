@@ -14,3 +14,8 @@ export const primaryNavItems: NavMenuItem[] = [
   { label: "Browse", href: "/browse" },
   { label: "My List", href: "/account/favorite?tab=watchlist" },
 ];
+
+export const PREMIUM_NAV_ITEM: NavMenuItem = {
+  label: "Premium",
+  href: "/subscription",
+};

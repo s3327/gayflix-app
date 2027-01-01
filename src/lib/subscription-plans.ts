@@ -64,10 +64,14 @@ export function monthlyEquivalent(plan: SubscriptionPlan): number {
   return Math.round((plan.priceUsd / plan.months) * 100) / 100;
 }
 
+/** Undiscounted total price in USD at the 1-month rate (e.g. 9.99 * 12 -> 119.88). */
+export function originalPriceUsd(plan: SubscriptionPlan): number {
+  return Math.round(SUBSCRIPTION_PLANS[0].priceUsd * plan.months * 100) / 100;
+}
+
 /** Percentage saved compared to paying the 1-month rate for the same duration. */
 export function savingsPercent(plan: SubscriptionPlan): number {
-  const baseMonthly = SUBSCRIPTION_PLANS[0].priceUsd;
-  const fullPrice = baseMonthly * plan.months;
+  const fullPrice = originalPriceUsd(plan);
   if (fullPrice <= 0) return 0;
   const pct = Math.round(((fullPrice - plan.priceUsd) / fullPrice) * 100);
   return Math.max(0, pct);

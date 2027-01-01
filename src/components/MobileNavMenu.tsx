@@ -3,8 +3,12 @@
 import { useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { Menu, X } from "lucide-react";
-import { primaryNavItems, type NavMenuItem } from "@/components/nav-menu-items";
+import { Gem, Menu, X } from "lucide-react";
+import {
+  PREMIUM_NAV_ITEM,
+  primaryNavItems,
+  type NavMenuItem,
+} from "@/components/nav-menu-items";
 import { useDropdown } from "@/lib/use-dropdown";
 
 function DrawerLink({ item, isActive }: { item: NavMenuItem; isActive: boolean }) {
@@ -76,6 +80,16 @@ export default function MobileNavMenu() {
             {primaryNavItems.map((item) => (
               <DrawerLink key={item.href} item={item} isActive={pathname === item.href} />
             ))}
+            <div className="py-2.5">
+              <Link
+                href={PREMIUM_NAV_ITEM.href}
+                aria-current={pathname === PREMIUM_NAV_ITEM.href ? "page" : undefined}
+                className="inline-flex items-center gap-2 rounded-pill bg-brand-pink px-4 py-1.5 text-sm font-bold text-ink-onBrand transition-colors hover:bg-brand-pink-light active:bg-brand-pink-dark"
+              >
+                <Gem className="h-4 w-4 shrink-0" aria-hidden />
+                <span>{PREMIUM_NAV_ITEM.label}</span>
+              </Link>
+            </div>
           </nav>
         </div>
       )}
