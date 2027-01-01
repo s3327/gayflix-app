@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Sparkles, AlertCircle, ArrowRight } from "lucide-react";
+import { Check, Sparkles, AlertCircle, ArrowRight, Loader2 } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { authHref } from "@/lib/safe-redirect";
 import {
   ALL_SUBSCRIPTION_PLAN_IDS,
   SUBSCRIPTION_PERKS,
@@ -77,26 +79,45 @@ export default function SubscriptionPlans({
   initialPlanId = null,
   notice = null,
   hasActiveSub = false,
+  autoCheckout = false,
 }: {
   planIds?: readonly string[];
   initialPlanId?: SubscriptionPlanId | null;
   notice?: SubscriptionNotice | null;
   hasActiveSub?: boolean;
+  autoCheckout?: boolean;
 }) {
+  const { isLoggedIn } = useAuth();
   const visiblePlans = filterVisibleSubscriptionPlans(planIds);
   const defaultSelected = initialPlanId
     ? visiblePlans.find((p) => p.id === initialPlanId) ?? null
     : null;
 
+  const shouldAutoStart = Boolean(
+    autoCheckout && isLoggedIn && !hasActiveSub && !notice && defaultSelected
+  );
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(
     defaultSelected
   );
   const [attemptKey, setAttemptKey] = useState<string>(() => makeAttemptKey());
+  const [isSubmitting, setIsSubmitting] = useState(shouldAutoStart);
+  const formRef = useRef<HTMLFormElement>(null);
+  const autoSubmittedRef = useRef(false);
+
+  useEffect(() => {
+    if (!shouldAutoStart || autoSubmittedRef.current || !selectedPlan) {
+      return;
+    }
+    autoSubmittedRef.current = true;
+    window.history.replaceState(null, "", `/subscription?plan=${selectedPlan.id}`);
+    formRef.current?.requestSubmit();
+  }, [shouldAutoStart, selectedPlan]);
 
   const selectPlan = (plan: SubscriptionPlan) => {
     if (selectedPlan?.id !== plan.id) {
       setSelectedPlan(plan);
       setAttemptKey(makeAttemptKey());
+      setIsSubmitting(false);
     }
   };
 
@@ -259,33 +280,72 @@ export default function SubscriptionPlans({
         </div>
 
         {/* Selected plan checkout bar */}
-        {selectedPlan && !hasActiveSub && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mt-6 flex flex-col gap-4 rounded-card border border-brand-pink/40 bg-bg-surface p-5 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div>
-              <p className="text-base font-bold text-ink-primary">
-                Selected: {selectedPlan.name} — {formatUsd(selectedPlan.priceUsd)}
-              </p>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                {selectedPlan.billingLabel} · Secure checkout powered by Stripe. Cancel anytime.
-              </p>
+        {selectedPlan && !hasActiveSub && (() => {
+          const returnNext = `/subscription?plan=${selectedPlan.id}&autocheckout=1`;
+          return (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mt-6 flex flex-col gap-4 rounded-card border border-brand-pink/40 bg-bg-surface p-5 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <p className="text-base font-bold text-ink-primary">
+                  Selected: {selectedPlan.name} — {formatUsd(selectedPlan.priceUsd)}
+                </p>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  {isLoggedIn
+                    ? `${selectedPlan.billingLabel} · Secure checkout powered by Stripe. Cancel anytime.`
+                    : "Create a free account or log in first — you'll continue straight to Stripe Checkout."}
+                </p>
+              </div>
+              {isLoggedIn ? (
+                <form
+                  ref={formRef}
+                  action="/api/stripe/checkout"
+                  method="POST"
+                  onSubmit={() => setIsSubmitting(true)}
+                  className="shrink-0"
+                >
+                  <input type="hidden" name="planId" value={selectedPlan.id} />
+                  <input type="hidden" name="attemptKey" value={attemptKey} />
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-card bg-brand-pink px-6 py-3 text-sm font-bold text-ink-onBrand transition-colors hover:bg-brand-pink-light active:bg-brand-pink-dark disabled:cursor-wait disabled:opacity-75 sm:w-auto"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+                        <span>Redirecting to Checkout…</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Continue to Checkout — {formatUsd(selectedPlan.priceUsd)}</span>
+                        <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+                      </>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:items-center">
+                  <Link
+                    href={authHref("/login", returnNext)}
+                    className="inline-flex items-center justify-center rounded-card border border-border-strong bg-bg-base px-5 py-3 text-sm font-bold text-ink-primary transition-colors hover:border-brand-pink hover:text-ink-brand"
+                  >
+                    Log In
+                  </Link>
+                  <Link
+                    href={authHref("/signup", returnNext)}
+                    className="inline-flex items-center justify-center gap-2 rounded-card bg-brand-pink px-6 py-3 text-sm font-bold text-ink-onBrand transition-colors hover:bg-brand-pink-light active:bg-brand-pink-dark"
+                  >
+                    <span>Sign Up to Subscribe — {formatUsd(selectedPlan.priceUsd)}</span>
+                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+                  </Link>
+                </div>
+              )}
             </div>
-            <form action="/api/stripe/checkout" method="POST" className="shrink-0">
-              <input type="hidden" name="planId" value={selectedPlan.id} />
-              <input type="hidden" name="attemptKey" value={attemptKey} />
-              <button
-                type="submit"
-                className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-card bg-brand-pink px-6 py-3 text-sm font-bold text-ink-onBrand transition-colors hover:bg-brand-pink-light active:bg-brand-pink-dark sm:w-auto"
-              >
-                <span>Continue to Checkout — {formatUsd(selectedPlan.priceUsd)}</span>
-                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
-              </button>
-            </form>
-          </div>
-        )}
+          );
+        })()}
       </section>
 
       {/* Perks */}

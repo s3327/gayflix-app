@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 
   const session = await getVerifiedSession();
   if (!session) {
-    const nextPath = `/subscription?plan=${planId}`;
+    const nextPath = `/subscription?plan=${planId}&autocheckout=1`;
     return NextResponse.redirect(
       new URL(`/login?next=${encodeURIComponent(nextPath)}`, origin),
       303

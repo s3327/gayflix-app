@@ -240,7 +240,9 @@ describe("Stripe checkout & webhook integration", () => {
     mockGetVerifiedSession.mockResolvedValue(null);
     const res = await checkoutPost(makeCheckoutRequest("6m"));
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toContain("/login?next=%2Fsubscription%3Fplan%3D6m");
+    expect(res.headers.get("location")).toContain(
+      "/login?next=%2Fsubscription%3Fplan%3D6m%26autocheckout%3D1"
+    );
     expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
