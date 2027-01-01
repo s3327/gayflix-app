@@ -8,6 +8,11 @@ import { canManageSettings } from "@/lib/admin-roles";
 import { FORBIDDEN_SETTINGS } from "@/lib/admin-guard";
 import { logActivity } from "@/lib/activity-logger";
 import { isPublicHttpsUrl } from "@/lib/safe-url";
+import {
+  ALL_SUBSCRIPTION_PLAN_IDS,
+  sanitizeSubscriptionPlanIds,
+  type SubscriptionPlanId,
+} from "@/lib/subscription-plans";
 
 export type SiteSettingsData = {
   id: string;
@@ -16,7 +21,8 @@ export type SiteSettingsData = {
   contactEmail: string | null;
   registrationOpen: boolean;
   maintenanceMode: boolean;
-  donationEnabled: boolean;
+  subscriptionEnabled: boolean;
+  subscriptionPlans: SubscriptionPlanId[];
   allowedEmbedHosts: string[];
   defaultPageSize: number;
   shortFilmCutoffMinutes: number;
@@ -32,7 +38,8 @@ export const DEFAULT_SETTINGS: SiteSettingsData = {
   contactEmail: "support@gayflix.com",
   registrationOpen: true,
   maintenanceMode: false,
-  donationEnabled: false,
+  subscriptionEnabled: false,
+  subscriptionPlans: [...ALL_SUBSCRIPTION_PLAN_IDS],
   allowedEmbedHosts: [],
   defaultPageSize: 24,
   shortFilmCutoffMinutes: 40,
@@ -49,7 +56,8 @@ export const FAIL_SAFE_SETTINGS: SiteSettingsData = {
   ...DEFAULT_SETTINGS,
   registrationOpen: false,
   maintenanceMode: true,
-  donationEnabled: false,
+  subscriptionEnabled: false,
+  subscriptionPlans: [...ALL_SUBSCRIPTION_PLAN_IDS],
 };
 
 /** The stored settings (defaults before the first save). Throws when they can't be read. */
@@ -65,6 +73,9 @@ export async function readSiteSettings(
   return {
     ...DEFAULT_SETTINGS,
     ...row,
+    subscriptionPlans: Array.isArray(row.subscriptionPlans)
+      ? sanitizeSubscriptionPlanIds(row.subscriptionPlans)
+      : [...ALL_SUBSCRIPTION_PLAN_IDS],
     updatedAt: row.updatedAt instanceof Date ? row.updatedAt : new Date(row.updatedAt),
   };
 }
@@ -97,13 +108,13 @@ export async function isRegistrationOpen(
 }
 
 /**
- * Helper to check whether donation (VIP) is enabled.
+ * Helper to check whether subscriptions are enabled.
  */
-export async function isDonationEnabled(
+export async function isSubscriptionEnabled(
   executor: Kysely<DB> | Transaction<DB> = database
 ): Promise<boolean> {
   const settings = await getSiteSettings(executor);
-  return settings.donationEnabled;
+  return settings.subscriptionEnabled;
 }
 
 export type UpdateSiteSettingsInput = {
@@ -112,7 +123,8 @@ export type UpdateSiteSettingsInput = {
   contactEmail?: string | null;
   registrationOpen?: boolean;
   maintenanceMode?: boolean;
-  donationEnabled?: boolean;
+  subscriptionEnabled?: boolean;
+  subscriptionPlans?: string[];
   defaultPageSize?: number;
   shortFilmCutoffMinutes?: number;
   webhookUrl?: string | null;
@@ -176,7 +188,10 @@ export async function updateSiteSettings(
   let webhookUrl = existing.webhookUrl;
   let maintenanceMode = existing.maintenanceMode;
   let registrationOpen = existing.registrationOpen;
-  let donationEnabled = existing.donationEnabled ?? DEFAULT_SETTINGS.donationEnabled;
+  let subscriptionEnabled = existing.subscriptionEnabled ?? DEFAULT_SETTINGS.subscriptionEnabled;
+  let subscriptionPlans: SubscriptionPlanId[] = Array.isArray(existing.subscriptionPlans)
+    ? sanitizeSubscriptionPlanIds(existing.subscriptionPlans)
+    : [...ALL_SUBSCRIPTION_PLAN_IDS];
 
   if (isForm) {
     if (getFormField("siteTitle") !== null) {
@@ -233,11 +248,25 @@ export async function updateSiteSettings(
         getFormField("registrationOpen") === "1";
     }
 
-    if (getFormField("donationEnabled") !== null) {
-      donationEnabled =
-        getFormField("donationEnabled") === "on" ||
-        getFormField("donationEnabled") === "true" ||
-        getFormField("donationEnabled") === "1";
+    if (getFormField("subscriptionEnabled") !== null) {
+      subscriptionEnabled =
+        getFormField("subscriptionEnabled") === "on" ||
+        getFormField("subscriptionEnabled") === "true" ||
+        getFormField("subscriptionEnabled") === "1";
+    }
+
+    const form = input as FormData;
+    if (form.has("subscriptionPlansPresent") || getFormField("subscriptionPlans") !== null) {
+      const selected: string[] = [];
+      for (const [k, v] of form.entries()) {
+        if (
+          typeof v === "string" &&
+          (k === "subscriptionPlans" || k.endsWith("_subscriptionPlans"))
+        ) {
+          selected.push(v);
+        }
+      }
+      subscriptionPlans = sanitizeSubscriptionPlanIds(selected);
     }
   } else {
     if (rawObj.siteTitle !== undefined) {
@@ -293,12 +322,22 @@ export async function updateSiteSettings(
           ? rawObj.registrationOpen
           : rawObj.registrationOpen === "true" || rawObj.registrationOpen === "on" || rawObj.registrationOpen === "1";
     }
-    if (rawObj.donationEnabled !== undefined) {
-      donationEnabled =
-        typeof rawObj.donationEnabled === "boolean"
-          ? rawObj.donationEnabled
-          : rawObj.donationEnabled === "true" || rawObj.donationEnabled === "on" || rawObj.donationEnabled === "1";
+    if (rawObj.subscriptionEnabled !== undefined) {
+      subscriptionEnabled =
+        typeof rawObj.subscriptionEnabled === "boolean"
+          ? rawObj.subscriptionEnabled
+          : rawObj.subscriptionEnabled === "true" || rawObj.subscriptionEnabled === "on" || rawObj.subscriptionEnabled === "1";
     }
+    if (rawObj.subscriptionPlans !== undefined) {
+      subscriptionPlans = sanitizeSubscriptionPlanIds(rawObj.subscriptionPlans);
+    }
+  }
+
+  if (subscriptionEnabled && subscriptionPlans.length === 0) {
+    return {
+      ok: false,
+      message: "Select at least one subscription plan to display.",
+    };
   }
 
   const now = new Date();
@@ -311,7 +350,8 @@ export async function updateSiteSettings(
       contactEmail,
       registrationOpen,
       maintenanceMode,
-      donationEnabled,
+      subscriptionEnabled,
+      subscriptionPlans,
       allowedEmbedHosts: existing.allowedEmbedHosts ?? [],
       defaultPageSize,
       shortFilmCutoffMinutes,
@@ -326,7 +366,8 @@ export async function updateSiteSettings(
         contactEmail,
         registrationOpen,
         maintenanceMode,
-        donationEnabled,
+        subscriptionEnabled,
+        subscriptionPlans,
         allowedEmbedHosts: existing.allowedEmbedHosts ?? [],
         defaultPageSize,
         shortFilmCutoffMinutes,
@@ -346,13 +387,14 @@ export async function updateSiteSettings(
       action: "setting.update",
       entityType: "setting",
       entityId: "default",
-      summary: `Updated site settings (maintenance=${saved.maintenanceMode}, registration=${saved.registrationOpen}, donation=${saved.donationEnabled})`,
+      summary: `Updated site settings (maintenance=${saved.maintenanceMode}, registration=${saved.registrationOpen}, subscription=${saved.subscriptionEnabled})`,
       details: {
         siteTitle,
         tagline,
         registrationOpen,
         maintenanceMode,
-        donationEnabled,
+        subscriptionEnabled,
+        subscriptionPlans,
         defaultPageSize,
         shortFilmCutoffMinutes,
       },
@@ -364,5 +406,6 @@ export async function updateSiteSettings(
   revalidatePath("/", "layout");
   revalidatePath("/(main)", "layout");
   revalidatePath("/maintenance", "page");
+  revalidatePath("/subscription", "page");
   return { ok: true, message: "Settings saved successfully." };
 }

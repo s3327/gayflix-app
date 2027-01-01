@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_SETTINGS,
   FAIL_SAFE_SETTINGS,
-  isDonationEnabled,
+  isSubscriptionEnabled,
   isRegistrationOpen,
   updateSiteSettings,
 } from "./site-settings";
@@ -80,7 +80,8 @@ describe("site-settings", () => {
     expect(DEFAULT_SETTINGS.contactEmail).toBe("support@gayflix.com");
     expect(DEFAULT_SETTINGS.registrationOpen).toBe(true);
     expect(DEFAULT_SETTINGS.maintenanceMode).toBe(false);
-    expect(DEFAULT_SETTINGS.donationEnabled).toBe(false);
+    expect(DEFAULT_SETTINGS.subscriptionEnabled).toBe(false);
+    expect(DEFAULT_SETTINGS.subscriptionPlans).toEqual(["1m", "3m", "6m", "1y"]);
     expect(DEFAULT_SETTINGS.defaultPageSize).toBe(24);
     expect(DEFAULT_SETTINGS.shortFilmCutoffMinutes).toBe(40);
     expect(DEFAULT_SETTINGS.allowedEmbedHosts).toEqual([]);
@@ -95,18 +96,18 @@ describe("site-settings", () => {
     expect(await isRegistrationOpen()).toBe(false);
   });
 
-  it("isDonationEnabled reflects site settings", async () => {
+  it("isSubscriptionEnabled reflects site settings", async () => {
     mockFindUnique.mockResolvedValueOnce({
       ...DEFAULT_SETTINGS,
-      donationEnabled: true,
+      subscriptionEnabled: true,
     });
-    expect(await isDonationEnabled()).toBe(true);
+    expect(await isSubscriptionEnabled()).toBe(true);
   });
 
   it("fails safe when the settings can't be read", async () => {
     mockFindUnique.mockRejectedValueOnce(new Error("database unreachable"));
     expect(await isRegistrationOpen()).toBe(false);
-    expect(await isDonationEnabled()).toBe(false);
+    expect(await isSubscriptionEnabled()).toBe(false);
     expect(FAIL_SAFE_SETTINGS.maintenanceMode).toBe(true);
   });
 
@@ -207,14 +208,36 @@ describe("site-settings", () => {
       );
     });
 
-    it("updates donationEnabled setting", async () => {
-      const res = await updateSiteSettings({ donationEnabled: true });
+    it("updates subscriptionEnabled setting", async () => {
+      const res = await updateSiteSettings({ subscriptionEnabled: true });
       expect(res.ok).toBe(true);
       expect(mockUpsert).toHaveBeenCalledWith(
         expect.objectContaining({
-          update: expect.objectContaining({ donationEnabled: true }),
+          update: expect.objectContaining({ subscriptionEnabled: true }),
         })
       );
+    });
+
+    it("sanitizes and updates subscriptionPlans setting", async () => {
+      const res = await updateSiteSettings({
+        subscriptionPlans: ["1y", "1m", "invalid"],
+      });
+      expect(res.ok).toBe(true);
+      expect(mockUpsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          update: expect.objectContaining({ subscriptionPlans: ["1m", "1y"] }),
+        })
+      );
+    });
+
+    it("rejects enabling subscriptions with no plans selected", async () => {
+      const res = await updateSiteSettings({
+        subscriptionEnabled: true,
+        subscriptionPlans: [],
+      });
+      expect(res.ok).toBe(false);
+      expect(res.message).toContain("at least one");
+      expect(mockUpsert).not.toHaveBeenCalled();
     });
 
     it("preserves unmodified fields from existing database record on partial update", async () => {
@@ -222,7 +245,7 @@ describe("site-settings", () => {
         ...DEFAULT_SETTINGS,
         maintenanceMode: true,
         registrationOpen: false,
-        donationEnabled: true,
+        subscriptionEnabled: true,
         siteTitle: "Custom Gayflix",
         defaultPageSize: 48,
       });
@@ -237,7 +260,7 @@ describe("site-settings", () => {
             tagline: "New Custom Tagline",
             maintenanceMode: true,
             registrationOpen: false,
-            donationEnabled: true,
+            subscriptionEnabled: true,
             defaultPageSize: 48,
           }),
         })
