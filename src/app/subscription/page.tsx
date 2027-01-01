@@ -4,9 +4,16 @@ import { connection } from "next/server";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import NavMenu from "@/components/NavMenu";
-import SubscriptionPlans from "@/components/SubscriptionPlans";
+import SubscriptionPlans, {
+  type SubscriptionNotice,
+} from "@/components/SubscriptionPlans";
+import { hasActiveSubscription } from "@/lib/member-subscription";
+import { getSession } from "@/lib/session";
 import { readSiteSettings } from "@/lib/site-settings";
-import { ALL_SUBSCRIPTION_PLAN_IDS } from "@/lib/subscription-plans";
+import {
+  ALL_SUBSCRIPTION_PLAN_IDS,
+  isSubscriptionPlanId,
+} from "@/lib/subscription-plans";
 import { ToastProvider } from "@/lib/toast-context";
 
 export const metadata: Metadata = {
@@ -19,11 +26,28 @@ export const metadata: Metadata = {
 const PRIMARY_BUTTON =
   "flex items-center justify-center rounded-card bg-brand-pink px-4 py-2 text-sm font-bold text-ink-onBrand transition-colors hover:bg-brand-pink-light active:bg-brand-pink-dark sm:px-5";
 
-export default async function SubscriptionPage() {
+function parseNotice(
+  checkout?: string,
+  error?: string
+): SubscriptionNotice | null {
+  if (checkout === "canceled") return "canceled";
+  if (error === "unconfigured") return "unconfigured";
+  if (error === "unavailable") return "unavailable";
+  if (error === "invalid_plan") return "invalid_plan";
+  return null;
+}
+
+export default async function SubscriptionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ plan?: string; checkout?: string; error?: string }>;
+}) {
   await connection();
+  const params = await searchParams;
 
   let enabled = false;
   let planIds: readonly string[] = [];
+  let hasActiveSub = false;
 
   try {
     const settings = await readSiteSettings();
@@ -37,6 +61,17 @@ export default async function SubscriptionPage() {
     }
   }
 
+  try {
+    const session = await getSession();
+    if (session) {
+      hasActiveSub = await hasActiveSubscription(session.user.id);
+    }
+  } catch {
+    hasActiveSub = false;
+  }
+
+  const initialPlanId = isSubscriptionPlanId(params.plan) ? params.plan : null;
+  const notice = parseNotice(params.checkout, params.error);
   const showPlans = enabled && planIds.length > 0;
 
   return (
@@ -64,7 +99,12 @@ export default async function SubscriptionPage() {
             </div>
 
             <div className="mt-12 sm:mt-14">
-              <SubscriptionPlans planIds={planIds} />
+              <SubscriptionPlans
+                planIds={planIds}
+                initialPlanId={initialPlanId}
+                notice={notice}
+                hasActiveSub={hasActiveSub}
+              />
             </div>
           </>
         ) : (

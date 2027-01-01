@@ -2,16 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { User, Heart, History, Settings } from "lucide-react";
+import { User, Heart, History, Settings, Gem } from "lucide-react";
 
 const ACCOUNT_NAV_ITEMS = [
   { label: "Account", href: "/account", icon: User },
   { label: "Favorite", href: "/account/favorite", icon: Heart },
   { label: "History", href: "/account/history", icon: History },
+  { label: "Subscription", href: "/account/subscription", icon: Gem },
   { label: "Setting", href: "/account/setting", icon: Settings },
-  // Billing intentionally left out — comes later once the site and
-  // backend are solid enough to actually support it. Don't add it back
-  // here without a real page + route behind it.
 ];
 
 /**

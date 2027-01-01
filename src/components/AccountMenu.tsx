@@ -26,6 +26,7 @@ const MENU_ITEMS = [
   { label: "Watchlist", href: "/account/favorite?tab=watchlist" },
   { label: "My Lists", href: "/account/favorite?tab=lists" },
   { label: "History", href: "/account/history" },
+  { label: "Subscription", href: "/account/subscription" },
   { label: "Settings", href: "/account/setting" },
 ];
 

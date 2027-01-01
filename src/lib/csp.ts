@@ -23,6 +23,8 @@ import { TRAILER_ORIGIN } from "@/lib/title-extras";
  *   privacy-enhanced player (TRAILER_ORIGIN in src/lib/title-extras.ts).
  * - `adSources` are third-party ad origins allowed in `connect-src` on
  *   public pages (omitted on /admin).
+ * - `formActionSources` are external origins that form POST redirects may
+ *   target on public pages (e.g. Stripe Checkout / Billing Portal; omitted on /admin).
  */
 export function buildContentSecurityPolicy(
   nonce: string,
@@ -31,15 +33,18 @@ export function buildContentSecurityPolicy(
     reportOrigin,
     videoSources = [],
     adSources = [],
+    formActionSources = [],
   }: {
     dev?: boolean;
     reportOrigin?: string;
     videoSources?: string[];
     adSources?: string[];
+    formActionSources?: string[];
   } = {}
 ): string {
   const video = videoSources.map((source) => ` ${source}`).join("");
   const ads = adSources.map((source) => ` ${source}`).join("");
+  const formActions = formActionSources.map((source) => ` ${source}`).join("");
   return [
     "default-src 'self'",
     // Dev additionally needs eval (React's dev tooling); prod never does.
@@ -58,7 +63,7 @@ export function buildContentSecurityPolicy(
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    `form-action 'self'${formActions}`,
   ].join("; ");
 }
 

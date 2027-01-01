@@ -2,9 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ADSTERRA_POPUNDER_SRC } from "@/lib/ads";
 
 const mockHeaders = vi.fn<() => Promise<Headers>>();
+const mockGetSession = vi.fn();
+const mockHasActiveSubscription = vi.fn();
 
 vi.mock("next/headers", () => ({
   headers: () => mockHeaders(),
+}));
+vi.mock("@/lib/session", () => ({
+  getSession: () => mockGetSession(),
+}));
+vi.mock("@/lib/member-subscription", () => ({
+  hasActiveSubscription: (userId: string) => mockHasActiveSubscription(userId),
 }));
 
 const { default: AdsterraPopunder } = await import("@/components/AdsterraPopunder");
@@ -12,6 +20,10 @@ const { default: AdsterraPopunder } = await import("@/components/AdsterraPopunde
 describe("AdsterraPopunder", () => {
   beforeEach(() => {
     mockHeaders.mockReset();
+    mockGetSession.mockReset();
+    mockHasActiveSubscription.mockReset();
+    mockGetSession.mockResolvedValue(null);
+    mockHasActiveSubscription.mockResolvedValue(false);
   });
 
   it("renders an async script with nonce and data-cfasync on public pages", async () => {
@@ -32,5 +44,17 @@ describe("AdsterraPopunder", () => {
     );
     const element = await AdsterraPopunder();
     expect(element).toBeNull();
+  });
+
+  it("renders nothing for users with an active subscription", async () => {
+    mockHeaders.mockResolvedValue(
+      new Headers({ "x-pathname": "/home", "x-nonce": "abc123" })
+    );
+    mockGetSession.mockResolvedValue({ user: { id: "user-123" } });
+    mockHasActiveSubscription.mockResolvedValue(true);
+
+    const element = await AdsterraPopunder();
+    expect(element).toBeNull();
+    expect(mockHasActiveSubscription).toHaveBeenCalledWith("user-123");
   });
 });
