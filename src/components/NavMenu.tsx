@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { primaryNavItems, type NavMenuItem } from "@/components/nav-menu-items";
+import { Gem } from "lucide-react";
+import {
+  PREMIUM_NAV_ITEM,
+  primaryNavItems,
+  type NavMenuItem,
+} from "@/components/nav-menu-items";
 
 function NavLink({ item, isActive }: { item: NavMenuItem; isActive: boolean }) {
   return (
@@ -30,6 +35,7 @@ function NavLink({ item, isActive }: { item: NavMenuItem; isActive: boolean }) {
  */
 export default function NavMenu() {
   const pathname = usePathname();
+  const isPremiumActive = pathname === PREMIUM_NAV_ITEM.href;
 
   return (
     // Hidden below md — the header's hamburger menu takes over
@@ -38,11 +44,26 @@ export default function NavMenu() {
     <div className="sticky top-16 z-40 hidden border-b border-border-subtle bg-bg-base/95 backdrop-blur-sm sm:top-20 md:block">
       <nav
         aria-label="Primary"
-        className="mx-auto flex max-w-[1440px] items-center gap-6 overflow-x-auto px-4 py-3 scrollbar-none sm:px-8 lg:gap-8"
+        className="mx-auto flex max-w-[1440px] items-center justify-between gap-6 overflow-x-auto px-4 py-2.5 scrollbar-none sm:px-8"
       >
-        {primaryNavItems.map((item) => (
-          <NavLink key={item.href} item={item} isActive={pathname === item.href} />
-        ))}
+        <div className="flex items-center gap-6 lg:gap-8">
+          {primaryNavItems.map((item) => (
+            <NavLink key={item.href} item={item} isActive={pathname === item.href} />
+          ))}
+        </div>
+
+        <Link
+          href={PREMIUM_NAV_ITEM.href}
+          aria-current={isPremiumActive ? "page" : undefined}
+          className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-pill px-3.5 py-1 text-xs font-bold transition-colors lg:text-sm ${
+            isPremiumActive
+              ? "bg-brand-pink text-ink-onBrand"
+              : "border border-brand-pink/50 bg-brand-pink/15 text-ink-brand hover:bg-brand-pink hover:text-ink-onBrand"
+          }`}
+        >
+          <Gem className="h-3.5 w-3.5 shrink-0 lg:h-4 lg:w-4" aria-hidden />
+          <span>{PREMIUM_NAV_ITEM.label}</span>
+        </Link>
       </nav>
     </div>
   );

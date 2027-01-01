@@ -6,7 +6,7 @@ import type { DB, Media } from "./db-types";
 import {
   FAIL_SAFE_SETTINGS,
   getSiteSettings,
-  isDonationEnabled,
+  isSubscriptionEnabled,
   isRegistrationOpen,
   readSiteSettings,
   updateSiteSettings,
@@ -231,11 +231,11 @@ describe("jobs and settings integration", () => {
       expect(settings).toEqual(FAIL_SAFE_SETTINGS);
       expect(settings.maintenanceMode).toBe(true);
       expect(settings.registrationOpen).toBe(false);
-      expect(settings.donationEnabled).toBe(false);
+      expect(settings.subscriptionEnabled).toBe(false);
 
-      // isRegistrationOpen and isDonationEnabled fall back safely
+      // isRegistrationOpen and isSubscriptionEnabled fall back safely
       expect(await isRegistrationOpen(failingExecutor)).toBe(false);
-      expect(await isDonationEnabled(failingExecutor)).toBe(false);
+      expect(await isSubscriptionEnabled(failingExecutor)).toBe(false);
     });
 
     it("reads and updates site settings via upsert", async () => {
@@ -256,7 +256,8 @@ describe("jobs and settings integration", () => {
             shortFilmCutoffMinutes: 45,
             maintenanceMode: false,
             registrationOpen: true,
-            donationEnabled: true,
+            subscriptionEnabled: true,
+            subscriptionPlans: ["1m", "6m", "1y"],
           },
           trx
         );
@@ -270,11 +271,12 @@ describe("jobs and settings integration", () => {
         expect(updated.shortFilmCutoffMinutes).toBe(45);
         expect(updated.maintenanceMode).toBe(false);
         expect(updated.registrationOpen).toBe(true);
-        expect(updated.donationEnabled).toBe(true);
+        expect(updated.subscriptionEnabled).toBe(true);
+        expect(updated.subscriptionPlans).toEqual(["1m", "6m", "1y"]);
 
         // Verify helper functions
         expect(await isRegistrationOpen(trx)).toBe(true);
-        expect(await isDonationEnabled(trx)).toBe(true);
+        expect(await isSubscriptionEnabled(trx)).toBe(true);
       });
     });
   });

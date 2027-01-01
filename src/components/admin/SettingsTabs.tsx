@@ -10,6 +10,12 @@ import {
   backfillCleanSynopsesAction,
   backfillShortFilmCategoriesAction,
 } from "@/lib/admin-setting-actions";
+import {
+  ALL_SUBSCRIPTION_PLAN_IDS,
+  SUBSCRIPTION_PLANS,
+  formatUsd,
+  type SubscriptionPlanId,
+} from "@/lib/subscription-plans";
 
 type TabKey = "general" | "access" | "maintenance";
 
@@ -22,7 +28,7 @@ const TABS: { key: TabKey; label: string; description: string }[] = [
   {
     key: "access",
     label: "Access & Features",
-    description: "Maintenance mode, public registration, and VIP / donation controls.",
+    description: "Maintenance mode, public registration, and subscription controls.",
   },
   {
     key: "maintenance",
@@ -50,7 +56,22 @@ export default function SettingsTabs({
   const [webhookUrl, setWebhookUrl] = useState(initialSettings.webhookUrl ?? "");
   const [maintenanceMode, setMaintenanceMode] = useState(initialSettings.maintenanceMode);
   const [registrationOpen, setRegistrationOpen] = useState(initialSettings.registrationOpen);
-  const [donationEnabled, setDonationEnabled] = useState(initialSettings.donationEnabled ?? false);
+  const [subscriptionEnabled, setSubscriptionEnabled] = useState(initialSettings.subscriptionEnabled ?? false);
+  const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlanId[]>(
+    initialSettings.subscriptionPlans ?? [...ALL_SUBSCRIPTION_PLAN_IDS]
+  );
+
+  const toggleSubscriptionPlan = (id: SubscriptionPlanId, checked: boolean) => {
+    setSubscriptionPlans((prev) => {
+      const next = new Set(prev);
+      if (checked) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return ALL_SUBSCRIPTION_PLAN_IDS.filter((planId) => next.has(planId));
+    });
+  };
 
   // Maintenance tools state
   const [cleaningSynopses, setCleaningSynopses] = useState(false);
@@ -65,14 +86,14 @@ export default function SettingsTabs({
     const form = e.currentTarget;
     const maintenanceInput = form.querySelector<HTMLInputElement>("#maintenanceMode");
     const registrationInput = form.querySelector<HTMLInputElement>("#registrationOpen");
-    const donationInput = form.querySelector<HTMLInputElement>("#donationEnabled");
+    const subscriptionInput = form.querySelector<HTMLInputElement>("#subscriptionEnabled");
     const currentMaintenanceMode = maintenanceInput ? maintenanceInput.checked : maintenanceMode;
     const currentRegistrationOpen = registrationInput ? registrationInput.checked : registrationOpen;
-    const currentDonationEnabled = donationInput ? donationInput.checked : donationEnabled;
+    const currentSubscriptionEnabled = subscriptionInput ? subscriptionInput.checked : subscriptionEnabled;
 
     setMaintenanceMode(currentMaintenanceMode);
     setRegistrationOpen(currentRegistrationOpen);
-    setDonationEnabled(currentDonationEnabled);
+    setSubscriptionEnabled(currentSubscriptionEnabled);
 
     const payload = {
       siteTitle,
@@ -83,7 +104,8 @@ export default function SettingsTabs({
       webhookUrl,
       maintenanceMode: currentMaintenanceMode,
       registrationOpen: currentRegistrationOpen,
-      donationEnabled: currentDonationEnabled,
+      subscriptionEnabled: currentSubscriptionEnabled,
+      subscriptionPlans,
     };
 
     startTransition(async () => {
@@ -405,20 +427,73 @@ export default function SettingsTabs({
 
                 <div className="flex items-start gap-3 rounded-card border border-border-subtle bg-bg-surface p-4">
                   <input
-                    id="donationEnabled"
-                    name="donationEnabled"
+                    id="subscriptionEnabled"
+                    name="subscriptionEnabled"
                     type="checkbox"
-                    checked={donationEnabled}
-                    onChange={(e) => setDonationEnabled(e.target.checked)}
+                    checked={subscriptionEnabled}
+                    onChange={(e) => setSubscriptionEnabled(e.target.checked)}
                     className="mt-1 h-4 w-4 rounded border-border-strong accent-brand-pink"
                   />
-                  <div>
-                    <label htmlFor="donationEnabled" className="text-sm font-semibold text-ink-primary cursor-pointer">
-                      Enable Donation (VIP)
+                  <div className="flex-1">
+                    <label htmlFor="subscriptionEnabled" className="text-sm font-semibold text-ink-primary cursor-pointer">
+                      Enable Subscriptions
                     </label>
                     <p className="text-xs text-ink-muted mt-0.5">
-                      Turn on or off VIP supporter status and donation options across the platform.
+                      Turn on or off paid subscriptions and member plan options across the platform.
                     </p>
+
+                    {subscriptionEnabled && (
+                      <div className="mt-4 border-t border-border-subtle pt-4">
+                        <p className="text-xs font-semibold text-ink-primary">
+                          Plans to display
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          Choose which subscription plans appear on the public plans page.
+                        </p>
+                        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          {SUBSCRIPTION_PLANS.map((plan) => {
+                            const checked = subscriptionPlans.includes(plan.id);
+                            return (
+                              <label
+                                key={plan.id}
+                                htmlFor={`subscriptionPlan-${plan.id}`}
+                                className={`flex cursor-pointer items-center justify-between gap-3 rounded-card border px-3 py-2.5 transition-colors ${
+                                  checked
+                                    ? "border-brand-pink/50 bg-bg-elevated"
+                                    : "border-border-subtle bg-bg-base hover:border-border-strong"
+                                }`}
+                              >
+                                <span className="flex items-center gap-2.5">
+                                  <input
+                                    id={`subscriptionPlan-${plan.id}`}
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) => toggleSubscriptionPlan(plan.id, e.target.checked)}
+                                    className="h-4 w-4 rounded border-border-strong accent-brand-pink"
+                                  />
+                                  <span className="text-sm font-medium text-ink-primary">
+                                    {plan.name}
+                                  </span>
+                                  {plan.badge && (
+                                    <span className="rounded-pill bg-brand-pink/15 px-2 py-0.5 text-[10px] font-semibold text-ink-brand">
+                                      {plan.badge}
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="text-xs font-semibold text-ink-secondary">
+                                  {formatUsd(plan.priceUsd)}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                        {subscriptionPlans.length === 0 && (
+                          <p className="mt-2 text-xs text-status-warning">
+                            Select at least one plan before saving.
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 

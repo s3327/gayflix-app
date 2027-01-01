@@ -241,12 +241,13 @@ export interface SiteSetting {
   allowedEmbedHosts: Generated<string[]>;
   contactEmail: Generated<string | null>;
   defaultPageSize: Generated<number>;
-  donationEnabled: Generated<boolean>;
   id: Generated<string>;
   maintenanceMode: Generated<boolean>;
   registrationOpen: Generated<boolean>;
   shortFilmCutoffMinutes: Generated<number>;
   siteTitle: Generated<string>;
+  subscriptionEnabled: Generated<boolean>;
+  subscriptionPlans: Generated<string[]>;
   tagline: Generated<string>;
   updatedAt: Generated<Timestamp>;
   updatedBy: string | null;
