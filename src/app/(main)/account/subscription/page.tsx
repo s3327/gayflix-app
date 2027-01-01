@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { AlertCircle, Check, ExternalLink, Gem } from "lucide-react";
+import { PayPalMonogram } from "@/components/PayPalMark";
 import {
   isActiveSubscriptionStatus,
   readMemberSubscription,
@@ -229,6 +230,7 @@ export default async function AccountSubscriptionPage({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-card border border-border-strong bg-bg-base px-4 py-2.5 text-sm font-bold text-ink-primary transition-colors hover:border-brand-pink hover:text-ink-brand"
               >
+                <PayPalMonogram className="h-4 w-4 shrink-0 text-ink-brand" />
                 <span>Manage in PayPal</span>
                 <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
               </a>

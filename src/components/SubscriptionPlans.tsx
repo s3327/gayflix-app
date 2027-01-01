@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Sparkles, AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { authHref } from "@/lib/safe-redirect";
+import { PayPalMonogram, PayPalTrustBar } from "@/components/PayPalMark";
 import {
   ALL_SUBSCRIPTION_PLAN_IDS,
   SUBSCRIPTION_PERKS,
@@ -320,6 +321,7 @@ export default function SubscriptionPlans({
                       </>
                     ) : (
                       <>
+                        <PayPalMonogram className="h-4 w-4 shrink-0" />
                         <span>Continue with PayPal — {formatUsd(selectedPlan.priceUsd)}</span>
                         <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
                       </>
@@ -346,6 +348,8 @@ export default function SubscriptionPlans({
             </div>
           );
         })()}
+
+        <PayPalTrustBar />
       </section>
 
       {/* Perks */}
